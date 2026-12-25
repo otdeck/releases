@@ -1,0 +1,24 @@
+name: Linux release compression comparison
+on:
+  push:
+    branches: [qa/linux-package-size-01310]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Compare archives with identical tar contents
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v0.13.10 --repo otdeck/releases --pattern '*linux-*.tar.gz' --pattern SHA256SUMS
+          for package in *linux-*.tar.gz; do
+            grep -F "  $package" SHA256SUMS | sha256sum -c -
+            gzip -dc "$package" > original.tar
+            gzip -9nc original.tar > smaller.gz
+            gzip -dc smaller.gz | cmp - original.tar
+            echo "$package original=$(stat -c %s "$package") optimized=$(stat -c %s smaller.gz)"
+          done
